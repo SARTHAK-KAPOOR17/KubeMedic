@@ -13,7 +13,7 @@ Rule: roz 2–3 features. Har feature ke baad commit + push. Day ke end pe chhot
 - [x] **F3: Collector + MongoDB connect.** Atlas free cluster banao, `/api/incidents` empty list return kare
 
 ## Day 2: Detection
-- [ ] **F4: Pod informer.** `services/collector/src/k8s.js` mein `makeInformer` se demo namespace ke pods watch kar
+- [x] **F4: Pod informer.** `services/collector/src/k8s.js` mein `makeInformer` se demo namespace ke pods watch kar
 - [ ] **F5: Failure classifier.** OOMKilled / CrashLoopBackOff / ImagePullBackOff / ErrImagePull / NotReady pehchaan
 - [ ] **F6: Evidence + dedup.** Current + previous logs, events, pod spec; fingerprint = `ns/workload/failureType`; Mongo upsert
 

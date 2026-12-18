@@ -19,7 +19,27 @@ export async function startWatcher(io) {
     core.listNamespacedPod({ namespace: NS })
   );
 
+  // F4: log pod lifecycle (add/delete, and update only when phase/ready changes to avoid noise)
+  const seen = new Map();
+  const summary = (pod) => {
+    const ready = (pod.status?.containerStatuses || []).every((c) => c.ready);
+    return `${pod.status?.phase} ready=${ready}`;
+  };
+  informer.on("add", (pod) => {
+    seen.set(pod.metadata.name, summary(pod));
+    console.log(`[pod] added ${pod.metadata.name}: ${summary(pod)}`);
+  });
+  informer.on("delete", (pod) => {
+    seen.delete(pod.metadata.name);
+    console.log(`[pod] deleted ${pod.metadata.name}`);
+  });
+
   informer.on("update", (pod) => {
+    const now = summary(pod);
+    if (seen.get(pod.metadata.name) !== now) {
+      seen.set(pod.metadata.name, now);
+      console.log(`[pod] ${pod.metadata.name}: ${now}`);
+    }
     const failure = classify(pod);
     if (failure) {
       console.log(`[detect] ${pod.metadata.name}: ${failure}`);

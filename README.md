@@ -49,3 +49,12 @@ docker compose up --build
 ## Status
 
 See `ROADMAP.md`. Tick features off as you ship them.
+
+**Done so far:** Day 0 (structure), Day 1 (F1 demo apps on kind, F2 chaos endpoints + `scripts/chaos-test.sh`, F3 collector + MongoDB Atlas), Day 2 F4 (pod informer logging add/update/delete in the `demo` namespace).
+**Next:** F5 failure classifier, F6 evidence + dedup.
+
+Re-run the chaos checks any time (needs the kind cluster up):
+
+```bash
+./scripts/chaos-test.sh
+```
