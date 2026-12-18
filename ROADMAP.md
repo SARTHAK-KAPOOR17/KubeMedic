@@ -10,7 +10,7 @@ Rule: roz 2–3 features. Har feature ke baad commit + push. Day ke end pe chhot
 ## Day 1: Cluster + demo apps
 - [x] **F1: Demo apps running on kind.** `./scripts/dev-up.sh` chala, teeno services (orders/payments/users) Running dikhne chahiye
 - [x] **F2: Chaos endpoints test.** `/chaos/leak` se OOMKilled, `/chaos/latency`, `/chaos/errors` manually curl se check kar
-- [ ] **F3: Collector + MongoDB connect.** Atlas free cluster banao, `/api/incidents` empty list return kare
+- [x] **F3: Collector + MongoDB connect.** Atlas free cluster banao, `/api/incidents` empty list return kare
 
 ## Day 2: Detection
 - [ ] **F4: Pod informer.** `services/collector/src/k8s.js` mein `makeInformer` se demo namespace ke pods watch kar
