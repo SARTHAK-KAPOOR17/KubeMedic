@@ -46,3 +46,14 @@ def test_invalid_output_discarded(monkeypatch, payload, status):
     patch(monkeypatch, "groq", payload, status)
     r = llm.analyze(BUNDLE)
     assert r.confidence == "low" and r.recommended_action.type == "none"
+
+
+def test_refs_from_all_evidence_lists_accepted(monkeypatch):
+    # F8: collector IDs are prefixed per list (evt-, log-, prev-); all three are valid citations
+    bundle = BUNDLE.model_copy(update={
+        "logs_current": [EvidenceLine(id="log-1", text="heap 240Mi")],
+        "logs_previous": [EvidenceLine(id="prev-1", text="exit 137")],
+    })
+    patch(monkeypatch, "groq", groq(json.dumps({**GOOD, "evidence_refs": ["evt-1", "log-1", "prev-1"]})))
+    r = llm.analyze(bundle)
+    assert r.evidence_refs == ["evt-1", "log-1", "prev-1"] and r.confidence == "high"

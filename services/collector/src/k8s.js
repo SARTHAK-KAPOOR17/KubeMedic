@@ -74,6 +74,9 @@ export function classify(pod) {
   return null;
 }
 
+/** F8: give each evidence line an ID the LLM must cite; prefixes keep IDs unique across the bundle. */
+export const withIds = (prefix, lines) => lines.map((text, i) => ({ id: `${prefix}-${i + 1}`, text }));
+
 /** F6: collect logs (current + previous), events, spec excerpt. */
 export async function gatherEvidence(pod) {
   const name = pod.metadata.name;
@@ -91,9 +94,9 @@ export async function gatherEvidence(pod) {
     .catch(() => ({ items: [] }));
   const c = pod.spec.containers[0];
   return {
-    logs: await logs(false),
-    previousLogs: await logs(true),
-    events: ev.items.slice(-20).map((e) => `${e.type} ${e.reason}: ${e.message}`),
+    logs: withIds("log", await logs(false)),
+    previousLogs: withIds("prev", await logs(true)),
+    events: withIds("evt", ev.items.slice(-20).map((e) => `${e.type} ${e.reason}: ${e.message}`)),
     spec: { image: c.image, env: c.env, resources: c.resources },
     containerStatuses: pod.status?.containerStatuses,
   };
