@@ -1,6 +1,8 @@
 // Kubernetes access. loadFromDefault() uses in-cluster ServiceAccount when running in K8s,
 // and ~/.kube/config when running locally.
 import * as k8s from "@kubernetes/client-node";
+import mongoose from "mongoose";
+import Incident from "./models/Incident.js";
 
 export const kc = new k8s.KubeConfig();
 kc.loadFromDefault();
@@ -42,8 +44,8 @@ export async function startWatcher(io) {
     }
     const failure = classify(pod);
     if (failure) {
-      console.log(`[detect] ${pod.metadata.name}: ${failure}`);
-      // TODO F6: gatherEvidence(pod) -> upsert Incident -> call AI service -> io.emit("incident:new", incident)
+      handleFailure(pod, failure).catch((e) => console.error("incident failed:", e.message));
+      // TODO F7/F9: call AI service -> io.emit("incident:new", incident)
     }
   });
 
@@ -65,12 +67,59 @@ export function classify(pod) {
     if (["CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError"].includes(waiting))
       return waiting;
   }
+  // Running but not Ready for >30s (probe failing). Fresh pods get a grace period.
+  const ready = pod.status?.conditions?.find((c) => c.type === "Ready");
+  if (pod.status?.phase === "Running" && ready?.status === "False" &&
+      Date.now() - new Date(ready.lastTransitionTime).getTime() > 30_000) return "NotReady";
   return null;
 }
 
 /** F6: collect logs (current + previous), events, spec excerpt. */
 export async function gatherEvidence(pod) {
-  // TODO: core.readNamespacedPodLog({ name, namespace, previous: true, tailLines: 50 })
-  // TODO: core.listNamespacedEvent({ namespace, fieldSelector: `involvedObject.name=${name}` })
-  return {};
+  const name = pod.metadata.name;
+  const namespace = pod.metadata.namespace;
+  const logs = async (previous) => {
+    try {
+      const text = await core.readNamespacedPodLog({ name, namespace, previous, tailLines: 50 });
+      return String(text).split("\n").filter(Boolean);
+    } catch {
+      return []; // e.g. no previous container yet
+    }
+  };
+  const ev = await core
+    .listNamespacedEvent({ namespace, fieldSelector: `involvedObject.name=${name}` })
+    .catch(() => ({ items: [] }));
+  const c = pod.spec.containers[0];
+  return {
+    logs: await logs(false),
+    previousLogs: await logs(true),
+    events: ev.items.slice(-20).map((e) => `${e.type} ${e.reason}: ${e.message}`),
+    spec: { image: c.image, env: c.env, resources: c.resources },
+    containerStatuses: pod.status?.containerStatuses,
+  };
+}
+
+// F6: dedup by fingerprint = ns/workload/failureType. The Map throttles evidence collection
+// (pod updates are frequent); the upsert is the real dedup. shortcut: in-memory throttle resets on restart.
+const lastSeen = new Map();
+export async function handleFailure(pod, failureType) {
+  const workload = pod.metadata.labels?.app || pod.metadata.name;
+  const fingerprint = `${pod.metadata.namespace}/${workload}/${failureType}`;
+  if (Date.now() - (lastSeen.get(fingerprint) || 0) < 60_000) return;
+  lastSeen.set(fingerprint, Date.now());
+  if (mongoose.connection.readyState !== 1) return console.warn("[detect] mongo down, skipping", fingerprint);
+
+  const evidence = await gatherEvidence(pod);
+  const res = await Incident.findOneAndUpdate(
+    { fingerprint, status: { $nin: ["resolved", "failed"] } }, // a resolved incident may legitimately recur
+    {
+      $set: { pod: pod.metadata.name, evidence },
+      $setOnInsert: {
+        namespace: pod.metadata.namespace, workload, failureType, source: "informer",
+        timeline: [{ event: "detected", detail: { pod: pod.metadata.name } }],
+      },
+    },
+    { upsert: true, new: true, includeResultMetadata: true }
+  );
+  console.log(`[incident] ${res.lastErrorObject.updatedExisting ? "updated" : "created"} ${fingerprint}`);
 }

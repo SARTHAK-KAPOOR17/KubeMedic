@@ -14,8 +14,8 @@ Rule: roz 2–3 features. Har feature ke baad commit + push. Day ke end pe chhot
 
 ## Day 2: Detection
 - [x] **F4: Pod informer.** `services/collector/src/k8s.js` mein `makeInformer` se demo namespace ke pods watch kar
-- [ ] **F5: Failure classifier.** OOMKilled / CrashLoopBackOff / ImagePullBackOff / ErrImagePull / NotReady pehchaan
-- [ ] **F6: Evidence + dedup.** Current + previous logs, events, pod spec; fingerprint = `ns/workload/failureType`; Mongo upsert
+- [x] **F5: Failure classifier.** OOMKilled / CrashLoopBackOff / ImagePullBackOff / ErrImagePull / NotReady pehchaan
+- [x] **F6: Evidence + dedup.** Current + previous logs, events, pod spec; fingerprint = `ns/workload/failureType`; Mongo upsert
 
 ## Day 3: AI root cause + live UI
 - [ ] **F7: Real LLM in FastAPI.** Groq/Gemini with Pydantic structured output (`app/llm.py`)
