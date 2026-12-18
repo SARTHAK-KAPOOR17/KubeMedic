@@ -51,7 +51,8 @@ docker compose up --build
 See `ROADMAP.md`. Tick features off as you ship them.
 
 **Done so far:** Day 0 (structure), Day 1 (F1 demo apps on kind, F2 chaos endpoints + `scripts/chaos-test.sh`, F3 collector + MongoDB Atlas), Day 2 (F4 pod informer, F5 failure classifier incl. NotReady, F6 evidence + dedup: logs current/previous, events, spec; incidents upserted in Mongo by `ns/workload/failureType`).
-**Next:** Day 3 — F7 real LLM, F8 evidence-ID validation, F9 live incident feed.
+Day 3: F7 real LLM in `services/ai/app/llm.py` (Groq or Gemini via `LLM_PROVIDER` + `LLM_API_KEY`; default `mock`; invalid LLM output is discarded; `cd services/ai && pytest` runs offline tests).
+**Next:** F8 evidence-ID validation (collector must send line IDs), F9 live incident feed.
 
 Re-run the chaos checks any time (needs the kind cluster up):
 

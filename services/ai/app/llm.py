@@ -3,11 +3,18 @@
 Day 3 (F7): implement call_groq / call_gemini with structured output (RCAResult JSON schema).
 Day 3 (F8): validate_refs() — drop/flag any cited evidence ID that does not exist.
 """
+import json
 import os
+
+import httpx
+from pydantic import ValidationError
 
 from .schemas import ActionType, EvidenceBundle, RCAResult, RecommendedAction
 
-PROVIDER = os.getenv("LLM_PROVIDER", "mock")
+PROVIDER = os.getenv("LLM_PROVIDER", "mock")  # mock | groq | gemini
+API_KEY = os.getenv("LLM_API_KEY", "")
+DEFAULT_MODELS = {"groq": "llama-3.3-70b-versatile", "gemini": "gemini-2.0-flash"}
+MODEL = os.getenv("LLM_MODEL") or DEFAULT_MODELS.get(PROVIDER, "")
 
 SYSTEM_PROMPT = """You are KubeMedic, a Kubernetes SRE assistant.
 Rules:
@@ -21,9 +28,49 @@ Return JSON matching the schema."""
 def analyze(bundle: EvidenceBundle) -> RCAResult:
     if PROVIDER == "mock":
         result = _mock(bundle)
+    elif PROVIDER in ("groq", "gemini"):
+        result = _call_llm(bundle)
     else:
-        raise NotImplementedError(f"F7: provider '{PROVIDER}' not implemented yet")
+        raise ValueError(f"unknown LLM_PROVIDER '{PROVIDER}'")
     return validate_refs(bundle, result)
+
+
+def _fallback(why: str) -> RCAResult:
+    return RCAResult(
+        root_cause="Not enough evidence.", category="unknown", confidence="low", evidence_refs=[],
+        recommended_action=RecommendedAction(type=ActionType.none), explanation=why,
+    )
+
+
+def _call_llm(bundle: EvidenceBundle) -> RCAResult:
+    """One structured-output call. LLM output is untrusted: anything that fails Pydantic validation is discarded."""
+    system = f"{SYSTEM_PROMPT}\nJSON schema:\n{json.dumps(RCAResult.model_json_schema())}"
+    user = bundle.model_dump_json()
+    try:
+        with httpx.Client(timeout=30) as c:
+            if PROVIDER == "groq":
+                r = c.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {API_KEY}"},
+                    json={"model": MODEL, "temperature": 0, "response_format": {"type": "json_object"},
+                          "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+                )
+                r.raise_for_status()
+                text = r.json()["choices"][0]["message"]["content"]
+            else:
+                r = c.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+                    headers={"x-goog-api-key": API_KEY},
+                    json={"systemInstruction": {"parts": [{"text": system}]},
+                          "contents": [{"role": "user", "parts": [{"text": user}]}],
+                          "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
+                )
+                r.raise_for_status()
+                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        return RCAResult.model_validate_json(text)
+    except (httpx.HTTPError, KeyError, IndexError, ValidationError, ValueError) as e:
+        # never log the key or the prompt (may contain source/log data)
+        return _fallback(f"LLM call or output invalid ({type(e).__name__}); discarded.")
 
 
 def validate_refs(bundle: EvidenceBundle, result: RCAResult) -> RCAResult:
