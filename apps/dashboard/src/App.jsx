@@ -9,6 +9,15 @@ const CHAOS = [
   { type: "latency", label: "🐢 Latency" },
 ];
 
+// F9: show the evidence lines the AI cited (IDs from F8)
+function Cited({ incident }) {
+  const ev = incident.evidence || {};
+  const byId = new Map([...(ev.events || []), ...(ev.logs || []), ...(ev.previousLogs || [])].map((l) => [l.id, l.text]));
+  const refs = incident.rca?.evidenceRefs || [];
+  if (!refs.length) return null;
+  return <pre>{refs.map((id) => `${id}: ${byId.get(id) ?? "?"}`).join("\n")}</pre>;
+}
+
 export default function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [incidents, setIncidents] = useState([]);
@@ -55,7 +64,18 @@ export default function App() {
             <div>
               <b>{i.workload}</b> · {i.failureType} · <span className="status">{i.status}</span>
             </div>
-            {i.rca?.rootCause && <p>{i.rca.rootCause} <i>({i.rca.confidence})</i></p>}
+            {i.status === "analyzing" && <p className="muted">Analyzing with AI…</p>}
+            {i.rca?.rootCause && (
+              <>
+                <p>{i.rca.rootCause} <i>({i.rca.category}, {i.rca.confidence} confidence)</i></p>
+                <p className="muted">{i.rca.explanation}</p>
+                <p>
+                  Suggested fix: <b>{i.rca.recommendedAction?.type}</b>{" "}
+                  {Object.entries(i.rca.recommendedAction?.params || {}).map(([k, v]) => `${k}=${v}`).join(" ")}
+                </p>
+                <Cited incident={i} />
+              </>
+            )}
             {i.status === "awaiting_approval" && (
               <button onClick={() => approve(i._id)}>✅ Approve fix: {i.rca?.recommendedAction?.type}</button>
             )}

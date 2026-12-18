@@ -3,6 +3,7 @@
 import * as k8s from "@kubernetes/client-node";
 import mongoose from "mongoose";
 import Incident from "./models/Incident.js";
+import { analyze } from "./ai.js";
 
 export const kc = new k8s.KubeConfig();
 kc.loadFromDefault();
@@ -44,8 +45,7 @@ export async function startWatcher(io) {
     }
     const failure = classify(pod);
     if (failure) {
-      handleFailure(pod, failure).catch((e) => console.error("incident failed:", e.message));
-      // TODO F7/F9: call AI service -> io.emit("incident:new", incident)
+      handleFailure(pod, failure, io).catch((e) => console.error("incident failed:", e.message));
     }
   });
 
@@ -105,7 +105,7 @@ export async function gatherEvidence(pod) {
 // F6: dedup by fingerprint = ns/workload/failureType. The Map throttles evidence collection
 // (pod updates are frequent); the upsert is the real dedup. shortcut: in-memory throttle resets on restart.
 const lastSeen = new Map();
-export async function handleFailure(pod, failureType) {
+export async function handleFailure(pod, failureType, io) {
   const workload = pod.metadata.labels?.app || pod.metadata.name;
   const fingerprint = `${pod.metadata.namespace}/${workload}/${failureType}`;
   if (Date.now() - (lastSeen.get(fingerprint) || 0) < 60_000) return;
@@ -124,5 +124,28 @@ export async function handleFailure(pod, failureType) {
     },
     { upsert: true, new: true, includeResultMetadata: true }
   );
-  console.log(`[incident] ${res.lastErrorObject.updatedExisting ? "updated" : "created"} ${fingerprint}`);
+  const incident = res.value;
+  const isNew = !res.lastErrorObject.updatedExisting;
+  console.log(`[incident] ${isNew ? "created" : "updated"} ${fingerprint}`);
+  io.emit(isNew ? "incident:new" : "incident:update", incident);
+  // F9: one LLM call per incident, not per pod update
+  if (!incident.rca?.rootCause && incident.status !== "analyzing") await runAnalysis(incident, io);
+}
+
+async function runAnalysis(incident, io) {
+  incident.status = "analyzing";
+  await incident.save();
+  io.emit("incident:update", incident);
+  try {
+    incident.rca = await analyze(incident);
+    // nothing to approve when the AI recommends no action; a human has to look
+    incident.status = incident.rca.recommendedAction.type === "none" ? "detected" : "awaiting_approval";
+    incident.timeline.push({ event: "analyzed", detail: { confidence: incident.rca.confidence } });
+  } catch (e) {
+    console.error(`[ai] analysis failed for ${incident.fingerprint}:`, e.message);
+    incident.status = "detected";
+    incident.timeline.push({ event: "analysis_failed", detail: { error: e.message } });
+  }
+  await incident.save();
+  io.emit("incident:update", incident);
 }
