@@ -16,7 +16,8 @@ kubectl -n kubemedic port-forward svc/collector 4000:4000
 ## Project rules
 - Config comes from env vars. `.env` is git-ignored; the Mongo URI lives only in `.env` and the K8s secret `kubemedic-secrets`. Never print or log it.
 - Conventional Commits, one feature per commit, tick the feature in `ROADMAP.md` in the same commit and keep `README.md` status in step.
-- After finishing work: push to `origin/main`, but first check that no sensitive file is tracked or staged and no secret appears in the outgoing diff.
+- Ship every feature or fix through GitHub (`gh` CLI): first `git fetch` and check open issues/PRs so work is not duplicated; open an issue; work on a branch; open a PR with `Closes #N`; merge it with squash and delete the branch; confirm the issue is closed. Never push directly to `main`.
+- Before every push, check that no sensitive file is tracked or staged and no secret appears in the outgoing diff.
 - Collector must keep starting without `MONGO_URI` (warn only).
 
 ## Behavioral guidelines (Karpathy)
