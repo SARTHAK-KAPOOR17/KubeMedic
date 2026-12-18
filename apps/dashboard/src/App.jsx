@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { socket, getIncidents, injectChaos, approve } from "./api.js";
+import { socket, getIncidents, injectChaos, resetChaos, approve } from "./api.js";
 
 const TARGETS = ["orders", "payments", "users"];
 const CHAOS = [
@@ -53,6 +53,7 @@ export default function App() {
         {CHAOS.map((c) => (
           <button key={c.type} onClick={() => fire(c.type)}>{c.label}</button>
         ))}
+        <button onClick={async () => setLog(JSON.stringify(await resetChaos()))}>🔄 Reset demo</button>
         {log && <pre>{log}</pre>}
       </section>
 

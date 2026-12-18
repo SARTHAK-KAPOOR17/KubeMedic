@@ -51,8 +51,8 @@ docker compose up --build
 See `ROADMAP.md`. Tick features off as you ship them.
 
 **Done so far:** Day 0 (structure), Day 1 (F1 demo apps on kind, F2 chaos endpoints + `scripts/chaos-test.sh`, F3 collector + MongoDB Atlas), Day 2 (F4 pod informer, F5 failure classifier incl. NotReady, F6 evidence + dedup: logs current/previous, events, spec; incidents upserted in Mongo by `ns/workload/failureType`).
-Day 3: F7 real LLM in `services/ai/app/llm.py` (Groq or Gemini via `LLM_PROVIDER` + `LLM_API_KEY`; default `mock`; invalid LLM output is discarded; `cd services/ai && pytest` runs offline tests). F8 evidence IDs: the collector tags every log/event line (`evt-N`, `log-N`, `prev-N`); cited IDs that don't exist are dropped and confidence drops to `low` (`cd services/collector && npm test`). F9 live feed: each new incident is sent once to the AI service, its RCA saved, and `incident:new` / `incident:update` pushed over Socket.io; dashboard cards show root cause, suggested fix and the cited evidence lines.
-**Next:** Day 4 - F10 chaos panel, F11 action allowlist, F12 dry-run diff + approve.
+Day 3: F7 real LLM in `services/ai/app/llm.py` (Groq or Gemini via `LLM_PROVIDER` + `LLM_API_KEY`; default `mock`; invalid LLM output is discarded; `cd services/ai && pytest` runs offline tests). F8 evidence IDs: the collector tags every log/event line (`evt-N`, `log-N`, `prev-N`); cited IDs that don't exist are dropped and confidence drops to `low` (`cd services/collector && npm test`). F9 live feed: each new incident is sent once to the AI service, its RCA saved, and `incident:new` / `incident:update` pushed over Socket.io; dashboard cards show root cause, suggested fix and the cited evidence lines. Day 4: F10 chaos panel (OOM leak, latency, errors via the app's `/chaos/*`; bad config and bad image by patching the Deployment; Reset patches all demo apps back to the golden spec).
+**Next:** Day 4 - F11 action allowlist, F12 dry-run diff + approve.
 
 Re-run the chaos checks any time (needs the kind cluster up):
 
