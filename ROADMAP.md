@@ -20,7 +20,7 @@ Rule: roz 2–3 features. Har feature ke baad commit + push. Day ke end pe chhot
 ## Day 3: AI root cause + live UI
 - [x] **F7: Real LLM in FastAPI.** Groq/Gemini with Pydantic structured output (`app/llm.py`)
 - [x] **F8: Evidence-ID validation.** Har log/event line ko ID do; LLM jo IDs cite kare woh exist karne chahiye, warna `confidence=low`
-- [ ] **F9: Live incident feed.** Socket.io `incident:new` / `incident:update`, dashboard pe cards + RCA dikhao
+- [x] **F9: Live incident feed.** Socket.io `incident:new` / `incident:update`, dashboard pe cards + RCA dikhao
 
 ## Day 4: Chaos panel + safe actions
 - [ ] **F10: Chaos panel.** Buttons: OOM leak, bad env (CrashLoop), bad image tag, latency, reset
