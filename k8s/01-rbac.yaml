@@ -1,0 +1,40 @@
+# Least privilege: collector can only read pods/events/logs and patch deployments in "demo".
+# No delete, no secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubemedic-collector
+  namespace: kubemedic
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kubemedic-operator
+  namespace: demo
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]   # needed for rollback (read previous revision template)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubemedic-operator
+  namespace: demo
+subjects:
+  - kind: ServiceAccount
+    name: kubemedic-collector
+    namespace: kubemedic
+roleRef:
+  kind: Role
+  name: kubemedic-operator
+  apiGroup: rbac.authorization.k8s.io

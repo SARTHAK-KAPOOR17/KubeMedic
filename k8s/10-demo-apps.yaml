@@ -1,0 +1,96 @@
+# Golden (healthy) state of the demo apps. "Reset demo" re-applies this file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  namespace: demo
+  annotations: { kubernetes.io/change-cause: "golden" }
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 60   # fast ProgressDeadlineExceeded for demos
+  selector: { matchLabels: { app: orders } }
+  template:
+    metadata: { labels: { app: orders } }
+    spec:
+      containers:
+        - name: app
+          image: kubemedic/demo-app:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: SERVICE_NAME, value: orders }
+            - { name: UPSTREAM_URL, value: "http://payments.demo:3000" }
+          resources:
+            requests: { memory: 64Mi, cpu: 50m }
+            limits: { memory: 128Mi, cpu: 250m }
+          readinessProbe: { httpGet: { path: /ready, port: 3000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 3000 }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: orders, namespace: demo }
+spec: { selector: { app: orders }, ports: [{ port: 3000, targetPort: 3000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: demo
+  annotations: { kubernetes.io/change-cause: "golden" }
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 60
+  selector: { matchLabels: { app: payments } }
+  template:
+    metadata: { labels: { app: payments } }
+    spec:
+      containers:
+        - name: app
+          image: kubemedic/demo-app:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: SERVICE_NAME, value: payments }
+            - { name: UPSTREAM_URL, value: "http://users.demo:3000" }
+          resources:
+            requests: { memory: 64Mi, cpu: 50m }
+            limits: { memory: 128Mi, cpu: 250m }
+          readinessProbe: { httpGet: { path: /ready, port: 3000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 3000 }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: payments, namespace: demo }
+spec: { selector: { app: payments }, ports: [{ port: 3000, targetPort: 3000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users
+  namespace: demo
+  annotations: { kubernetes.io/change-cause: "golden" }
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 60
+  selector: { matchLabels: { app: users } }
+  template:
+    metadata: { labels: { app: users } }
+    spec:
+      containers:
+        - name: app
+          image: kubemedic/demo-app:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: SERVICE_NAME, value: users }
+            - { name: UPSTREAM_URL, value: "http://orders.demo:3000" }
+          resources:
+            requests: { memory: 64Mi, cpu: 50m }
+            limits: { memory: 128Mi, cpu: 250m }
+          readinessProbe: { httpGet: { path: /ready, port: 3000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /health, port: 3000 }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: users, namespace: demo }
+spec: { selector: { app: users }, ports: [{ port: 3000, targetPort: 3000 }] }

@@ -1,0 +1,41 @@
+# Local dev WITHOUT Kubernetes: UI + APIs + one demo app.
+# K8s features (watching pods, patching) need the kind setup: ./scripts/dev-up.sh
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+
+  collector:
+    build: ./services/collector
+    ports: ["4000:4000"]
+    environment:
+      PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/kubemedic
+      AI_SERVICE_URL: http://ai:8000
+      WATCH_NAMESPACE: demo
+      DASHBOARD_ORIGIN: http://localhost:5173
+      K8S_ENABLED: "false"
+    depends_on: [mongo, ai]
+
+  ai:
+    build: ./services/ai
+    ports: ["8000:8000"]
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+
+  dashboard:
+    build:
+      context: ./apps/dashboard
+      args:
+        VITE_COLLECTOR_URL: http://localhost:4000
+    ports: ["5173:80"]
+    depends_on: [collector]
+
+  orders:
+    build: ./demo-app
+    ports: ["3001:3000"]
+    environment:
+      SERVICE_NAME: orders
+      UPSTREAM_URL: http://payments:3000

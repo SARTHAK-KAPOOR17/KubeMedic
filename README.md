@@ -1,0 +1,51 @@
+# KubeMedic 🩺
+
+AI SRE agent for Kubernetes. It detects pod failures, finds the root cause with an LLM, proposes a fix from a safe allowlist, applies it only after human approval, verifies the fix, and writes a blameless postmortem.
+
+> Inspired by k8sgpt and HolmesGPT. KubeMedic focuses on the **safe, verified, human-approved fix loop**.
+
+## Architecture
+
+```
+ [React Dashboard] <--Socket.io--> [Node Collector] --HTTP--> [FastAPI AI Service] --> LLM (Groq/Gemini)
+        |                               |    ^
+   chaos buttons                  K8s API |  | Alertmanager webhook
+        v                               v    |
+ [demo ns: orders / payments / users]  <--patch/watch-->  [Prometheus + Grafana]
+                                        |
+                                   [MongoDB Atlas]
+```
+
+## Repo layout
+
+| Path | What it is |
+|---|---|
+| `apps/dashboard` | React (Vite) dashboard + chaos panel |
+| `services/collector` | Node/Express: watches K8s, stores incidents, runs actions, Socket.io |
+| `services/ai` | FastAPI: root-cause analysis + postmortem with an LLM |
+| `demo-app` | One small Express app deployed 3 times (orders, payments, users) with chaos endpoints |
+| `k8s/` | Kubernetes manifests (namespaces, RBAC, demo apps, KubeMedic) |
+| `scripts/` | Local dev helpers (kind cluster up/down) |
+| `.github/workflows` | CI: build + push multi-arch images to GHCR |
+| `ROADMAP.md` | Day-by-day feature plan |
+
+## Quick start (local, kind)
+
+Prereqs: Docker, kind, kubectl, Node 20+, Python 3.12+.
+
+```bash
+cp .env.example .env          # add MONGO_URI and LLM_API_KEY
+./scripts/dev-up.sh           # creates kind cluster, builds + loads images, applies manifests
+kubectl get pods -A
+```
+
+Without Kubernetes (just to work on the UI and APIs):
+
+```bash
+docker compose up --build
+# dashboard: http://localhost:5173  collector: http://localhost:4000  ai: http://localhost:8000/docs
+```
+
+## Status
+
+See `ROADMAP.md`. Tick features off as you ship them.

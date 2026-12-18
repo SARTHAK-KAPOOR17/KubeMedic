@@ -1,0 +1,76 @@
+# Create the secret first:
+# kubectl -n kubemedic create secret generic kubemedic-secrets \
+#   --from-literal=MONGO_URI='mongodb+srv://...' --from-literal=LLM_API_KEY='...'
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: collector, namespace: kubemedic }
+spec:
+  replicas: 1   # keep 1 replica (Socket.io without sticky sessions)
+  selector: { matchLabels: { app: collector } }
+  template:
+    metadata: { labels: { app: collector } }
+    spec:
+      serviceAccountName: kubemedic-collector
+      containers:
+        - name: collector
+          image: kubemedic/collector:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 4000 }]
+          env:
+            - { name: PORT, value: "4000" }
+            - { name: WATCH_NAMESPACE, value: demo }
+            - { name: AI_SERVICE_URL, value: "http://ai.kubemedic:8000" }
+            - { name: DASHBOARD_ORIGIN, value: "http://localhost:5173" }
+            - name: MONGO_URI
+              valueFrom: { secretKeyRef: { name: kubemedic-secrets, key: MONGO_URI, optional: true } }
+          resources: { limits: { memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: collector, namespace: kubemedic }
+spec: { selector: { app: collector }, ports: [{ port: 4000, targetPort: 4000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ai, namespace: kubemedic }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: ai } }
+  template:
+    metadata: { labels: { app: ai } }
+    spec:
+      containers:
+        - name: ai
+          image: kubemedic/ai:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          env:
+            - { name: LLM_PROVIDER, value: mock }
+            - name: LLM_API_KEY
+              valueFrom: { secretKeyRef: { name: kubemedic-secrets, key: LLM_API_KEY, optional: true } }
+          resources: { limits: { memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ai, namespace: kubemedic }
+spec: { selector: { app: ai }, ports: [{ port: 8000, targetPort: 8000 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: dashboard, namespace: kubemedic }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: dashboard } }
+  template:
+    metadata: { labels: { app: dashboard } }
+    spec:
+      containers:
+        - name: dashboard
+          image: kubemedic/dashboard:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 80 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: dashboard, namespace: kubemedic }
+spec: { selector: { app: dashboard }, ports: [{ port: 80, targetPort: 80 }] }
