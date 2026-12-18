@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./env.js";
 import http from "node:http";
 import express from "express";
 import cors from "cors";
@@ -35,8 +35,12 @@ app.use("/api/alerts", alertsRouter); // Alertmanager webhook (Day 6)
 
 async function main() {
   if (process.env.MONGO_URI) {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log("mongo connected");
+    try {
+      await mongoose.connect(process.env.MONGO_URI);
+      console.log("mongo connected");
+    } catch (e) {
+      console.warn("mongo connect failed:", e.message); // keep serving /health
+    }
   } else {
     console.warn("MONGO_URI not set; incidents won't persist");
   }
