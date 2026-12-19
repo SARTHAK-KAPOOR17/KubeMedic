@@ -24,7 +24,7 @@ Rule: roz 2–3 features. Har feature ke baad commit + push. Day ke end pe chhot
 
 ## Day 4: Chaos panel + safe actions
 - [x] **F10: Chaos panel.** Buttons: OOM leak, bad env (CrashLoop), bad image tag, latency, reset
-- [ ] **F11: Action allowlist + validators.** `rollback`, `restart`, `increase_memory`, `set_env`, `scale`; params validate (memory ≤ 512Mi etc.)
+- [x] **F11: Action allowlist + validators.** `rollback`, `restart`, `increase_memory`, `set_env`, `scale`; params validate (memory ≤ 512Mi etc.)
 - [ ] **F12: Dry-run diff + Approve button.** `dryRun=All` patch, diff UI mein dikhao, Approve pe hi real apply
 
 ## Day 5: Verify + postmortem

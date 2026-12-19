@@ -74,6 +74,9 @@ export default function App() {
                   Suggested fix: <b>{i.rca.recommendedAction?.type}</b>{" "}
                   {Object.entries(i.rca.recommendedAction?.params || {}).map(([k, v]) => `${k}=${v}`).join(" ")}
                 </p>
+                {i.rca.recommendedAction?.rejected && (
+                  <p className="muted">Blocked by allowlist: {i.rca.recommendedAction.rejected}</p>
+                )}
                 <Cited incident={i} />
               </>
             )}

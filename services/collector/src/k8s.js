@@ -4,6 +4,7 @@ import * as k8s from "@kubernetes/client-node";
 import mongoose from "mongoose";
 import Incident from "./models/Incident.js";
 import { analyze } from "./ai.js";
+import { planAction, ActionError } from "./actions.js";
 
 export const kc = new k8s.KubeConfig();
 kc.loadFromDefault();
@@ -138,9 +139,20 @@ async function runAnalysis(incident, io) {
   io.emit("incident:update", incident);
   try {
     incident.rca = await analyze(incident);
-    // nothing to approve when the AI recommends no action; a human has to look
-    incident.status = incident.rca.recommendedAction.type === "none" ? "detected" : "awaiting_approval";
     incident.timeline.push({ event: "analyzed", detail: { confidence: incident.rca.confidence } });
+    // nothing to approve when the AI recommends no action; a human has to look
+    incident.status = "detected";
+    const action = incident.rca.recommendedAction;
+    if (action.type !== "none") {
+      try {
+        await planAction(action, incident.namespace, incident.workload); // F11: allowlist + param limits
+        incident.status = "awaiting_approval";
+      } catch (e) {
+        if (!(e instanceof ActionError)) throw e;
+        action.rejected = e.message;
+        incident.timeline.push({ event: "action_rejected", detail: { type: action.type, reason: e.message } });
+      }
+    }
   } catch (e) {
     console.error(`[ai] analysis failed for ${incident.fingerprint}:`, e.message);
     incident.status = "detected";
