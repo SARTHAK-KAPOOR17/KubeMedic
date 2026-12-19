@@ -26,7 +26,7 @@ const IncidentSchema = new mongoose.Schema(
       confidence: String,
       evidenceRefs: [String],
       explanation: String,
-      recommendedAction: { type: { type: String }, params: mongoose.Schema.Types.Mixed },
+      recommendedAction: { type: { type: String }, params: mongoose.Schema.Types.Mixed, rejected: String },
     },
     actions: [
       {
